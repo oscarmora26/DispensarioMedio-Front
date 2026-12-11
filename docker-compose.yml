@@ -8,6 +8,11 @@ services:
     image: dispensario-medico-front:local
     ports:
       - '8080:8080'
+    environment:
+      # Origen del backend para el proxy /api (template nginx, se renderiza al
+      # arrancar). Local: backend en 127.0.0.1:8000. En Railway: pestaña
+      # Variables del servicio (URL completa, sin barra final).
+      API_UPSTREAM: http://host.docker.internal:8000
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true

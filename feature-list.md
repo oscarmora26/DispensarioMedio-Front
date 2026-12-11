@@ -912,6 +912,7 @@ Permisos (matriz doc 01 §3): ADMIN = CRUD; MEDICO = consulta.
 - 2026-10-27 — Implementación: models/service/error/toast/list/form/confirm + ruta + nav. Build OK. Specs copiadas de brands con adaptación parcial (pendiente limpieza de asserts). docs pendiente.
 - 2026-10-27 — Limpieza de specs de medicamentos: adaptación de catálogos (drug-types/brands/locations), género y mensajes de error; 96 tests verdes, lint, build, features:validate OK.
 - 2026-10-27 — **Cambio de contrato del backend**: body POST/PUT, respuesta, filtro de listado, `sort` y `422` pasan de `location_id` a `cell_id`; `MedicationRead` deja de devolver `created_at` (queda opcional y no se muestra); `cell_id` referencia `cells.id` (`fk_medications_location_id_cells`). Renombrado el dominio completo (`cellId`/`cell_id`), la «Ubicación» del medicamento pasó a celdas vía `LocationsService.listAllCells()` y cada catálogo del `forkJoin` se aisló con `catchError` para corregir el reporte «al agregar o actualizar un medicamento no carga tipo, marca ni ubicación». Verificación: 108 tests de la feature, suite completa 645, lint, build y `features:validate` en verde.
+- 2026-11-25 — docs: se cerró la deuda de documentación de la feature con `docs/MEDICATIONS.md` (contrato `cell_id`, catálogos con aislamiento por `catchError`, permisos, decisiones, textos propios y notas para el reviewer). Solo documentación: no se tocó código de producción ni specs.
 
 ### F-013 — Módulo para gestionar pacientes
 
@@ -1170,6 +1171,42 @@ Ninguna. Resueltas por el humano el 2026-10-27:
 - 2026-10-27 — team-lead: feature en `in_progress`; body JSON (sin cookies) y rotación single-flight implementados según el contrato del backend.
 - 2026-10-27 — team-lead: **PASS del reviewer** e implementación cerrada. Verificación final: `npm run lint` limpio, `npm test` **60 archivos / 1076 tests** en verde, `npm run build` en verde (49,4 s), `npm run features:validate` con **16 features válidas** y Prettier limpio en los archivos tocados (`feature-list.md` ya era no conforme en `HEAD`, no se reformateó para no inflar el diff). La suite pasó a `vitest-base.config.mts` con `testTimeout` de 15 s porque el primer test de ruta lazy de `app.spec.ts` tomó 5317 ms bajo la carga de 60 archivos en paralelo; la comprobación diferencial contra `HEAD` (stash + suite completa, 1058 en verde) descartó una regresión de comportamiento. **Pendiente humano**: commit y push (el repo prohíbe commits automáticos); este cambio son ~980 líneas de diff en `core/auth`, `docs/AUTH.md`, `feature-list.md` y config de tests, partibles en 3 slices de ~400 líneas.
 - 2026-10-27 — pedido humano: «Muevelo al local storage». S2/S4 reabiertas: refresh y `expiresAt` pasan a `localStorage` (todo el par en `localStorage`), la sesión persiste al cerrar el navegador y se comparte entre pestañas; `refreshSession()` relee el token persistido en cada intento y, si otra pestaña lo rotó, adopta el nuevo y reintenta una vez antes de cerrar la sesión (test propio). Specs y `docs/AUTH.md` actualizados; verificación: suite completa, lint, build y `features:validate` en verde.
+### F-017 — Proxy /api al backend en producción (API_UPSTREAM)
+
+- **Estado:** done
+- **Prioridad:** Alta
+- **Aprobado por:** humano (conversación 2026-12-11: «Aca esta el backend: https://dispensariomedio-back-staging.up.railway.app»)
+- **Fecha de aprobación:** 2026-12-11
+- **Dependencias:** F-002 (decisión «prod relativo; lo resuelve Nginx/ingress»)
+
+**Descripción**
+
+En producción el frontend llama a `/api/v1/...` relativo (decisión F-002). El backend staging ya está publicado (FastAPI, rutas bajo `/api/v1`, health en `GET /api/v1/health`). Se activa el proxy `/api` en nginx: la variable de entorno `API_UPSTREAM` (origen completo del backend, sin barra final) se renderiza en `default.conf` al arrancar el contenedor mediante el mecanismo de templates oficial de la imagen nginx-unprivileged. Sin cambios en `src/`: Angular ni se entera, no hay CORS y no hay rebuilds al cambiar el destino.
+
+**Criterios de aceptación**
+
+- [x] CA-01 Con `API_UPSTREAM` configurada, `GET /api/v1/health` vía el contenedor responde lo mismo que el backend directo (200 JSON `staging`), preservando el prefijo `/api/v1`.
+- [x] CA-02 Sin regresión de SPA: `/healthz` → 200 `ok`, fallback a `index.html` (deep-link `/visits` → 200 HTML), headers de seguridad y cache intactos.
+- [x] CA-03 Sin `API_UPSTREAM` el contenedor falla explícitamente al arrancar (nginx `[emerg] unknown "api_upstream" variable`, exit 1); nunca un proxy silencioso a un destino inválido.
+- [x] CA-04 `docker compose config` valida y el compose local define `API_UPSTREAM: http://host.docker.internal:8000`.
+
+**Tareas**
+
+- [x] T-017-01 `nginx/templates/default.conf.template` con `location ^~ /api/` → `proxy_pass ${API_UPSTREAM}` (path preservado, SNI, timeouts); se elimina `nginx/default.conf` (fuente única).
+- [x] T-017-02 `Dockerfile`: COPY del template a `/etc/nginx/templates/`; `docker-compose.yml`: `API_UPSTREAM` local por defecto.
+- [x] T-017-03 Docs: README (sección Docker + corrección del drift de `apiUrl` dev) y AGENTS.md (proxy activable).
+- [x] T-017-04 Verificación local: `docker build`, run con `API_UPSTREAM` staging, curls diferenciales (proxy vs directo), caso sin variable y `npm run features:validate`.
+
+**Preguntas abiertas**
+
+Ninguna. El backend staging sirve bajo `/api/v1` (verificado: `GET /api/v1/auth/login` → 405 y `GET /v1/auth/login` → 404).
+
+**Historial**
+
+- 2026-12-11 — humano: «Aca esta el backend: https://dispensariomedio-back-staging.up.railway.app»; team-lead sondeó el backend (FastAPI, OpenAPI 3.1, rutas bajo `/api/v1`) y transcribió la aprobación.
+- 2026-12-11 — team-lead: feature `in_progress`; cambio de deploy (sin `src/`), vía rápida.
+- 2026-12-11 — team-lead: verificación local **GREEN** y feature `done`. `docker build` OK; con `API_UPSTREAM=https://dispensariomedio-back-staging.up.railway.app`: `/api/v1/health` vía proxy → 200 `{"status":"ok","version":"0.1.0","environment":"staging"}` idéntico al backend directo, `GET /api/v1/auth/login` → 405 (igual que directo), `/api/v1/no-existe` → 404 JSON del backend (antes caía al fallback y devolvía `index.html`), deep-link `/visits` → 200 HTML, `/healthz` → 200 `ok` con headers de seguridad intactos; sin `API_UPSTREAM` el contenedor falla explícito (exit 1, `[emerg] unknown "api_upstream" variable`). `docker compose config` OK, Prettier OK en `docker-compose.yml`, `npm run features:validate` → 17 features válidas. Lint/tests de Angular no aplican: el cambio no toca `src/`; el build de producción se verificó dentro de la imagen. **Pendiente humano**: setear `API_UPSTREAM` en Railway (pestaña Variables) + `Healthcheck Path = /healthz`, redeploy. Commit y push del proxy autorizados por el humano y entregados a `main` el 2026-12-11.
+
 ## Plantilla
 
 ```md

@@ -81,7 +81,7 @@ src/app/
 - `Dockerfile` multi-stage: Node 24 para build, Nginx unprivileged para runtime.
 - Nginx escucha en `8080` y sirve la SPA con fallback a `index.html`.
 - HTTPS se termina en un proxy/ingress externo; el contenedor no maneja TLS.
-- No hay proxy `/api` todavía. Cuando exista backend, se resuelve en Nginx o en el ingress.
+- El proxy `/api` se activa con la variable `API_UPSTREAM` (template nginx, se renderiza al arrancar): origen completo del backend, sin barra final.
 - Valida con `docker compose config` y `docker build`.
 
 ## AgentTeam

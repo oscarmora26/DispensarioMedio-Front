@@ -61,7 +61,7 @@ La aplicación se sirve en `http://localhost:8080`.
 - Healthcheck: `GET /healthz`.
 - Fallback SPA: cualquier ruta desconocida devuelve `index.html`.
 - TLS se termina en un proxy/ingress externo.
-- No hay proxy `/api` hasta que exista el backend.
+- Proxy `/api`: nginx renderiza `nginx/templates/default.conf.template` al arrancar (mecanismo de templates de la imagen). La variable de entorno `API_UPSTREAM` define el origen del backend (Railway: pestaña Variables; local: `docker-compose.yml` ya la setea en `http://host.docker.internal:8000`).
 
 ## Estructura
 
@@ -101,10 +101,10 @@ Estados: `proposed`, `approved`, `in_progress`, `in_review`, `changes_requested`
 
 La configuración es build-time:
 
-- `src/environments/environment.ts` → desarrollo.
-- `src/environments/environment.production.ts` → producción.
+- `src/environments/environment.ts` → desarrollo: `apiUrl: 'http://127.0.0.1:8000/api'`.
+- `src/environments/environment.production.ts` → producción: `apiUrl: '/api'` (relativo).
 
-Ambas usan `apiUrl: '/api'` como placeholder. Ajusta la URL cuando exista el backend.
+El origen real del backend no se hornea en el bundle: nginx lo proxyea al arrancar mediante la variable `API_UPSTREAM` (ver la sección Docker).
 
 ## Seguridad
 

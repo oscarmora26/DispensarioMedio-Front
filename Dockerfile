@@ -11,7 +11,7 @@ RUN npm run build -- --configuration production
 
 FROM nginxinc/nginx-unprivileged:1.30-alpine AS runtime
 
-COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/dist/dispensario-medico-front/browser /usr/share/nginx/html
 
